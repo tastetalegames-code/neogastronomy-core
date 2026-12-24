@@ -2,7 +2,15 @@
 
 NeoGastronomy Core is an early-stage, open-source project for recipe costing and portion scaling. It provides transparent, reproducible calculations for culinary students, educators, small kitchens and developers building food-service tools.
 
-## Try it
+## Try it (no installation needed)
+
+1. Open [NeoGastronomy_Core_Offline.html](downloads/NeoGastronomy_Core_Offline.html) on GitHub and use **Download raw file** to save it.
+2. Open the saved HTML file in a modern browser. The example recipe loads automatically. No server or account is needed.
+3. Try the short [validation exercise](docs/validation.md) and share anonymized feedback in [GitHub Issues](https://github.com/tastetalegames-code/neogastronomy-core/issues).
+
+The offline file is generated from the same calculation library and interface as the development demo. Its HTML, CSS and JavaScript are bundled locally; no external assets are required.
+
+## Other formats
 
 - [Interactive calculator](index.html): run locally using the instructions below.
 - [Community Edition Excel workbook](examples/Community_Recipe_Costing.xlsx): a small independent template with fictional sample values.
@@ -12,6 +20,7 @@ Clone or download the repository. With Node.js 22+ and Python 3 installed:
 
 ```sh
 npm test
+npm run build:offline # regenerate after editing the browser sources
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
@@ -40,7 +49,7 @@ All costs use a single user-selected currency. Ingredient quantities and purchas
 
 ## Project status
 
-Initial development (0.1.0). The public scope is limited to foundational calculations, an example workbook, and a local demo. Adoption and real-world validation are not yet established. This is not a bookkeeping or tax system. Results are estimates and depend on the accuracy of your inputs.
+Initial development (0.1.1). The public scope is limited to foundational calculations, an example workbook, and a local demo. Automated tests are checked on every push and pull request; independent adoption and real-world validation are not yet established. This is not a bookkeeping or tax system. Results are estimates and depend on the accuracy of your inputs.
 
 ## Contribute
 

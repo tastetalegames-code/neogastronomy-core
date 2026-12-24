@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l7ehTO91P0t/NVemU7ZK80ZL9t2Zqp0AtROUBn5fQ0o='; style-src 'sha256-Kfi+pWMRq1QDU7ztjIOigCO9S3OhhQ7Kz7AJS/NVhZs='; form-action 'none'; base-uri 'none'">
+<title>Recipe Costing | NeoGastronomy Core</title><style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;color:#182d25;background:#f4f2ea}*{box-sizing:border-box}body{margin:0}main{max-width:1040px;margin:auto;padding:32px 20px}header{margin-bottom:24px}h1{font-size:clamp(2rem,6vw,3rem);letter-spacing:-.05em;margin:0}h2{font-size:1.25rem;margin-top:0}.brand{color:#30664d;font-weight:700;letter-spacing:.03em}p,footer{color:#42574b;line-height:1.5}section{background:#fff;border:1px solid #d8e1d8;border-radius:16px;padding:22px;margin-bottom:16px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}label{font-size:.85rem;font-weight:600}input{width:100%;margin-top:5px;border:1px solid #afbeb2;border-radius:6px;padding:9px;color:inherit;background:white;font:inherit}input:focus,button:focus-visible,a:focus-visible{outline:3px solid #b28a42;outline-offset:2px}table{width:100%;border-collapse:collapse;margin:8px 0 14px;text-align:left}th,td{padding:8px;border-bottom:1px solid #e5eae4}th{font-size:.8rem}td input{min-width:85px}td:first-child input{min-width:130px}.table-wrap{overflow-x:auto}button{padding:10px 15px;font:inherit;font-weight:600;color:white;background:#245d42;border:1px solid #245d42;border-radius:7px;cursor:pointer}.secondary{background:white;color:#245d42}.remove{font-size:.8rem;background:white;color:#943a31;border-color:#cebbb6}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}.metrics div{padding:14px;background:#eef3ee;border-radius:9px}dt{font-size:.83rem;color:#42574b}dd{font-size:1.4rem;font-weight:700;margin:4px 0 0;font-variant-numeric:tabular-nums}#error{color:#a42620;font-weight:600}a{color:#245d42}footer{font-size:.83rem;padding:8px 0}@media(max-width:520px){main{padding:18px 12px}section{padding:14px}}
+
+</style></head>
+<body><main>
+<header><p class="brand">NeoGastronomy Core</p><h1>Recipe costing</h1><p>Scale a recipe, account for edible yield, and estimate the cost of each portion. Sample prices are fictional.</p></header>
+<form id="calculator">
+<section><h2>Recipe and portions</h2><div class="fields"><label>Base portions<input id="base" type="number" min="0.001" step="any" value="4" required></label><label>Target portions<input id="target" type="number" min="0.001" step="any" value="8" required></label></div>
+<p>Use the same unit for usable quantity and purchase price. Yield is the usable percentage of the purchased quantity.</p>
+<div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Unit</th><th>Usable qty.</th><th>Price / unit</th><th>Yield %</th><th></th></tr></thead><tbody id="ingredients"></tbody></table></div>
+<button id="add" type="button" class="secondary">Add ingredient</button></section>
+<section><h2>Costs and selling price</h2><div class="fields"><label>Labor / portion<input id="labor" type="number" min="0" step="any" value="2" required></label><label>Other variable / portion<input id="other" type="number" min="0" step="any" value="1" required></label><label>Allocated fixed / portion<input id="allocation" type="number" min="0" step="any" value="2" required></label><label>Selling price / portion<input id="price" type="number" min="0" step="any" value="15" required></label><label>Fixed costs / period<input id="fixed" type="number" min="0" step="any" value="100" required></label></div><p>Use one currency throughout. Selling price excludes tax. Fixed costs per period are only used for break-even, not added again to full cost.</p><button type="submit">Calculate</button></section>
+</form><section aria-live="polite"><h2>Cost estimate</h2><p id="error" role="alert"></p><dl id="results" class="metrics"></dl><div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Purchase quantity</th><th>Batch cost</th></tr></thead><tbody id="detail"></tbody></table></div></section>
+<footer>Runs locally in your browser; no accounts, analytics, data storage or external services. Estimates exclude taxes and unentered costs. <a href="https://github.com/tastetalegames-code/neogastronomy-core/blob/main/neogastronomy-core.html">Original Turkish prototype</a> · <a href="https://github.com/tastetalegames-code/neogastronomy-core/blob/main/examples/Community_Recipe_Costing.xlsx">Excel workbook</a> · <a href="https://github.com/tastetalegames-code/neogastronomy-core">Source code</a> · <a href="https://github.com/tastetalegames-code/neogastronomy-core/blob/main/LICENSE">AGPL v3</a>. No warranty.</footer>
+</main><script>
+(() => {
+'use strict';
+const { recipeCost, breakEvenPortions } = (() => {
+// SPDX-License-Identifier: AGPL-3.0-only
+// NeoGastronomy Core: dependency-free, currency-neutral recipe costing.
+function number(value, name, min = 0, strict = false) {
+  if (typeof value !== 'number' || !Number.isFinite(value) ||
+      (strict ? value <= min : value < min)) {
+    throw new RangeError(`${name} must be a finite number ${strict ? 'greater than' : 'at least'} ${min}`);
+  }
+  return value;
+}
+function finite(value) {
+  if (!Number.isFinite(value)) throw new RangeError('Calculation exceeds numeric range');
+  return value;
+}
+
+/** Quantities and purchase prices must use the same unit; yield is a percent. */
+function ingredientCost({ usableQuantity, unitPrice, yieldPercent = 100 }, basePortions, targetPortions) {
+  number(usableQuantity, 'Usable quantity'); number(unitPrice, 'Unit price');
+  number(yieldPercent, 'Yield', 0, true);
+  if (yieldPercent > 100) throw new RangeError('Yield cannot exceed 100%');
+  number(basePortions, 'Base portions', 0, true); number(targetPortions, 'Target portions', 0, true);
+  const scaledQuantity = finite(usableQuantity * (targetPortions / basePortions));
+  const purchaseQuantity = finite(scaledQuantity / (yieldPercent / 100));
+  return { scaledQuantity, purchaseQuantity, cost: finite(purchaseQuantity * unitPrice) };
+}
+
+/** All additional costs and selling price are per portion, in one currency. */
+function recipeCost({ ingredients, basePortions, targetPortions, labor = 0,
+  otherVariable = 0, allocatedFixed = 0, sellingPrice = 0 }) {
+  if (!Array.isArray(ingredients) || !ingredients.length) throw new RangeError('At least one ingredient is required');
+  for (const [label, value] of Object.entries({ labor, otherVariable, allocatedFixed, sellingPrice })) number(value, label);
+  const lines = ingredients.map(item => ({ ...item, ...ingredientCost(item, basePortions, targetPortions) }));
+  const batchFoodCost = finite(lines.reduce((sum, line) => sum + line.cost, 0));
+  const foodCost = finite(batchFoodCost / targetPortions);
+  const variableCost = finite(foodCost + labor + otherVariable);
+  const fullCost = finite(variableCost + allocatedFixed);
+  return { lines, batchFoodCost, foodCost, variableCost, fullCost,
+    foodCostPercent: sellingPrice === 0 ? null : finite(foodCost / sellingPrice * 100),
+    contribution: finite(sellingPrice - variableCost), estimatedProfit: finite(sellingPrice - fullCost) };
+}
+
+/** Fixed costs must cover a defined period; contribution is per portion. */
+function breakEvenPortions(fixedCosts, sellingPrice, variableCost) {
+  number(fixedCosts, 'Fixed costs'); number(sellingPrice, 'Selling price'); number(variableCost, 'Variable cost');
+  const contribution = sellingPrice - variableCost;
+  if (contribution <= 0) return null;
+  const portions = finite(Math.ceil(fixedCosts / contribution));
+  if (!Number.isSafeInteger(portions)) throw new RangeError('Break-even exceeds safe integer range');
+  return portions;
+}
+
+return { recipeCost, breakEvenPortions };
+})();
+// SPDX-License-Identifier: AGPL-3.0-only
+const $ = id => document.getElementById(id);
+const body = $('ingredients');
+const number = element => element.value.trim() === '' ? NaN : Number(element.value);
+const format = value => value === null ? 'N/A' : value.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+function addRow(values = ['', 'kg', 0, 0, 100]) {
+  const row = body.insertRow();
+  ['Ingredient','Unit','Usable quantity','Price per unit','Yield percent'].forEach((label,i) => {
+    const field = document.createElement('input');
+    field.type = i < 2 ? 'text' : 'number'; field.required = true;
+    field.setAttribute('aria-label', label); field.value = values[i];
+    if(i>=2){field.min = i===4 ? '0.001':'0'; field.step='any'; if(i===4) field.max='100';}
+    row.insertCell().append(field);
+  });
+  const remove = document.createElement('button');remove.textContent='Remove';remove.className='remove';remove.type='button';
+  remove.addEventListener('click',()=>{if(body.rows.length===1){$('error').textContent='Keep at least one ingredient.';return;}row.remove();clear();});
+  row.insertCell().append(remove);
+}
+function clear(){ $('results').replaceChildren();$('detail').replaceChildren();$('error').textContent=''; }
+function calculate(){
+  clear();
+  try {
+    const ingredients = Array.from(body.rows, row => {
+      const [name,unit,q,p,y]=row.querySelectorAll('input');
+      if(!name.value.trim()||!unit.value.trim()) throw new Error('Enter an ingredient and unit.');
+      return {name:name.value.trim(),unit:unit.value.trim(),usableQuantity:number(q),unitPrice:number(p),yieldPercent:number(y)};
+    });
+    const r = recipeCost({ingredients,basePortions:number($('base')),targetPortions:number($('target')),labor:number($('labor')),otherVariable:number($('other')),allocatedFixed:number($('allocation')),sellingPrice:number($('price'))});
+    const be=breakEvenPortions(number($('fixed')),number($('price')),r.variableCost);
+    const metrics=[['Batch food cost',format(r.batchFoodCost)],['Food / portion',format(r.foodCost)],['Variable / portion',format(r.variableCost)],['Full / portion',format(r.fullCost)],['Food cost %',r.foodCostPercent===null?'N/A':format(r.foodCostPercent)+'%'],['Contribution / portion',format(r.contribution)],['Estimated profit / portion',format(r.estimatedProfit)],['Break-even portions / period',be===null?'N/A':be.toLocaleString('en-US')]];
+    for(const [label,value] of metrics){const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;div.append(dt,dd);$('results').append(div);}
+    for(const line of r.lines){const row=$('detail').insertRow();for(const value of [line.name,`${line.purchaseQuantity.toLocaleString('en-US',{maximumFractionDigits:4})} ${line.unit}`,format(line.cost)])row.insertCell().textContent=value;}
+  }catch(err){$('error').textContent=err.message;}
+}
+$('calculator').addEventListener('submit',event=>{event.preventDefault();calculate();});
+$('calculator').addEventListener('input',clear);
+$('add').addEventListener('click',()=>{addRow();clear();});
+addRow(['Tomatoes','kg',2,10,80]);addRow(['Oil','L',1,6,100]);calculate();
+
+})();
+</script></body></html>
