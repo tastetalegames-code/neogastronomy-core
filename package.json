@@ -1,0 +1,11 @@
+{
+  "name": "neogastronomy-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dependency-free recipe costing and portion scaling utilities",
+  "license": "AGPL-3.0-only",
+  "exports": "./src/costing.mjs",
+  "scripts": { "test": "node --test tests/*.test.mjs" },
+  "engines": { "node": ">=22" }
+}

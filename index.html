@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Recipe Costing | NeoGastronomy Core</title><link rel="stylesheet" href="demo.css"></head>
+<body><main>
+<header><p class="brand">NeoGastronomy Core</p><h1>Recipe costing</h1><p>Scale a recipe, account for edible yield, and estimate the cost of each portion. Sample prices are fictional.</p></header>
+<form id="calculator">
+<section><h2>Recipe and portions</h2><div class="fields"><label>Base portions<input id="base" type="number" min="0.001" step="any" value="4" required></label><label>Target portions<input id="target" type="number" min="0.001" step="any" value="8" required></label></div>
+<p>Use the same unit for usable quantity and purchase price. Yield is the usable percentage of the purchased quantity.</p>
+<div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Unit</th><th>Usable qty.</th><th>Price / unit</th><th>Yield %</th><th></th></tr></thead><tbody id="ingredients"></tbody></table></div>
+<button id="add" type="button" class="secondary">Add ingredient</button></section>
+<section><h2>Costs and selling price</h2><div class="fields"><label>Labor / portion<input id="labor" type="number" min="0" step="any" value="2" required></label><label>Other variable / portion<input id="other" type="number" min="0" step="any" value="1" required></label><label>Allocated fixed / portion<input id="allocation" type="number" min="0" step="any" value="2" required></label><label>Selling price / portion<input id="price" type="number" min="0" step="any" value="15" required></label><label>Fixed costs / period<input id="fixed" type="number" min="0" step="any" value="100" required></label></div><p>Use one currency throughout. Selling price excludes tax. Fixed costs per period are only used for break-even, not added again to full cost.</p><button type="submit">Calculate</button></section>
+</form><section aria-live="polite"><h2>Cost estimate</h2><p id="error" role="alert"></p><dl id="results" class="metrics"></dl><div class="table-wrap"><table><thead><tr><th>Ingredient</th><th>Purchase quantity</th><th>Batch cost</th></tr></thead><tbody id="detail"></tbody></table></div></section>
+<footer>Runs locally in your browser; no accounts, analytics, data storage or external services. Estimates exclude taxes and unentered costs. <a href="neogastronomy-core.html">Original Turkish prototype</a> · <a href="examples/Community_Recipe_Costing.xlsx">Excel workbook</a> · <a href="https://github.com/tastetalegames-code/neogastronomy-core">Source code</a> · <a href="LICENSE">AGPL v3</a>. No warranty.</footer>
+</main><script type="module" src="demo.mjs"></script></body></html>
