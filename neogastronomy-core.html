@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neogastronomy Core</title>
+<style>
+body { margin:0; background:#f4f2ec; color:#1c2922; font:16px system-ui,sans-serif; }
+main { max-width:1000px; margin:auto; padding:32px 20px; }
+h1 { margin-bottom:4px; } .sub { color:#52655a; }
+section { background:white; border:1px solid #d8e2d9; border-radius:14px; padding:20px; margin:18px 0; }
+label { display:inline-block; margin:4px 16px 10px 0; } input { box-sizing:border-box; padding:8px; border:1px solid #a9b8ad; border-radius:6px; }
+.servings input { width:90px; } .table-wrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; }
+th,td { padding:6px; text-align:left; border-bottom:1px solid #e3eae4; } td input { width:100%; min-width:90px; }
+textarea { width:100%; box-sizing:border-box; padding:10px; font:inherit; }
+button { padding:9px 14px; border:0; border-radius:7px; background:#245d42; colo:white; cursor:pointer; }
+pre { white-space:pre-wrap; font:inherit; line-height:1.6; }
+</style>
+</head>
+<body><main>
+<h1>Neogastronomy Core</h1>
+<p class="sub">Porsiyon ölçekleme ve fireyi hesaba katan maliyet tahmini</p>
+<p>Veriler cihazda işlenir; kaydedilmez veya gönderilmez. Sayfa kapanınca silinir.</p>
+<section><form id="recipe" class="servings">
+<label>Orijinal porsiyon <input id="base" type="number" min="1" step="1" value="4" required></label>
+<label>Hedef porsiyon <input id="target" type="number" min="1" step="1" value="8" required></label>
+<p>Her satır: ad; birim; orijinal kullanılabilir miktar; aynı birimde alış fiyatı; verim %. Örnekler kurgusaldır.</p>
+<textarea id="items" rows="5" aria-label="Malzeme satırları" required>Domates;kg;2;100;80
+Yag;L;1;60;100</textarea>
+<p>Ondalık için nokta veya virgül kullanın.</p>
+<p>Porsiyon başına: işçilik ve diğer giderler değişken kabul edilir; sabit gider payı tahminidir.</p>
+<label>İşçilik <input id="labor" type="number" min="0" step="any" value="0" required></label>
+<label>Diğer değişken gider <input id="other" type="number" min="0" step="any" value="0" required></label>
+<label>Sabit gider payı <input id="fixed" type="number" min="0" step="any" value="0" required></label>
+<label>Satış fiyatı <input id="price" type="number" min="0" step="any" value="0" required></label>
+<button>Hesapla</button></form></section>
+<section><h2>Sonuç</h2><pre id="result" aria-live="polite">Henüz hesaplanmadı.</pre></section>
+<section><p>Vergiler ve girilmeyen giderler dahil değildir. Tutarlar gösterimde yuvarlanır.</p>
+<button type="button" id="tests">Hesap testlerini çalıştır</button><p id="testResult"></p></section>
+<script>
+const $ = id => document.getElementById(id);
+const num = s => s.trim() ? Number(s.trim().replace(",", ".")) : NaN;
+function estimate(q, p, y, b, t) {
+	if (![q,p,y,b,t].every(Number.isFinite) || q<0 || p<0 || y<=0 || y>100 || b<=0 || t<=0) throw Error("Sayıları ve verimi kontrol edin.");
+    const gross = q * t / b * 100 / y;
+    return {gross, cost: gross * p};
+}
+$("recipe").addEventListener("submit", e => {
+    e.preventDefault();
+    try {
+        const b = num($("base").value), t = num($("target").value);
+        const rows = $("items").value.split("\n").filter(s => s.trim());
+        if (!rows.length) throw Error("Malzeme girin.");
+        let total = 0;
+      const out = [];
+      for (const row of rows) {
+        const a = row.split(";").map(s => s.trim());
+        if (a.length !== 5 || !a[0] || !a[1]) throw Error("Her satırda 5 alan gerekli.");
+        const r = estimate(num(a[2]), num(a[3]), num(a[4]), b, t);
+      total += r.cost;
+      out.push(`${a[0]}: ${r.gross.toFixed(3)} ${a[1]} satın alma, ${r.cost.toFixed(2)} maliyet`);
+    }
+    const [labor, other, fixed, price] = ["labor","other","fixed","price"].map(id => num($(id).value));
+    if (![labor,other,fixed,price,total].every(n => Number.isFinite(n) && n >= 0)) throw Error("Gider ve fiyatları kontrol edin.");
+    const food = total / t, variable = food + labor + other, full = variable + fixed;
+    const f = n => n.toFixed(2);
+    out.push(`\nHammadde toplamı: ${f(total)}\nPorsiyon başına:`);
+    out.push(`Hammadde: ${f(food)}\nDeğişken maliyet: ${f(variable)}\nTam maliyet: ${f(full)}`);
+    if (![food,variable,full].every(Number.isFinite)) throw Error("Sonuç çok büyük.");
+    out.push(`Katkı: ${f(price-variable)}\nTahmini kâr: ${f(price-full)}`);
+    $("result").textContent = out.join("\n");
+  } catch (err) { $("result").textContent = "Hata: " + err.message; }
+});
+$("tests").onclick = () => {
+  const r = estimate(2,100,80,4,8);
+  let bad = false;
+  try { estimate(1,1,0,4,8); } catch (e) { bad = true; }
+  $("testResult").textContent = r.gross === 5 && r.cost === 500 && bad ? "Temel formül testleri geçti." : "Test başarısız.";
+};
+</script></main></body></html>
